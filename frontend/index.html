@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Proyectos</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Gestión de Proyectos</h1>
+        
+        <div class="form-card">
+            <h2>➕ Nuevo Proyecto</h2>
+            <form id="proyectoForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>ID Proyecto:</label>
+                        <input type="number" id="id_proyecto" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Descripción:</label>
+                        <input type="text" id="descripcion" required>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Fecha Inicio:</label>
+                        <input type="date" id="fecha_inicio" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Fecha Fin Estimada:</label>
+                        <input type="date" id="fecha_fin" required>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Tipo:</label>
+                        <select id="tipo">
+                            <option value="INVESTIGACION">Investigación</option>
+                            <option value="DESARROLLO">Desarrollo</option>
+                            <option value="INFRAESTRUCTURA">Infraestructura</option>
+                            <option value="CAPACITACION">Capacitación</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Estado:</label>
+                        <select id="estado">
+                            <option value="por_aprobar">Por Aprobar</option>
+                            <option value="en_desarrollo">En Desarrollo</option>
+                            <option value="terminado">Terminado</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Monto Estimado:</label>
+                        <input type="number" id="monto_estimado" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Monto Invertido:</label>
+                        <input type="number" id="monto_invertido" step="0.01" value="0">
+                    </div>
+                </div>
+                
+                <button type="submit">✅ Crear Proyecto</button>
+            </form>
+        </div>
+        
+        <div class="table-container">
+            <h2>📋 Lista de Proyectos</h2>
+            <div id="message" class="message"></div>
+            <div id="proyectosList"></div>
+        </div>
+    </div>
+    
+    <script>
+        const API_URL = 'http://localhost:5000/api';
+        
+        document.getElementById('proyectoForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const proyecto = {
+                ID_PROYECTO: parseInt(document.getElementById('id_proyecto').value),
+                DESCRIPCION: document.getElementById('descripcion').value,
+                FECHA_INICIO: document.getElementById('fecha_inicio').value,
+                FECHA_FIN_ESTIMADA: document.getElementById('fecha_fin').value,
+                TIPO: document.getElementById('tipo').value,
+                ESTADO: document.getElementById('estado').value,
+                MONTO_ESTIMADO: parseFloat(document.getElementById('monto_estimado').value),
+                MONTO_INVERTIDO: parseFloat(document.getElementById('monto_invertido').value)
+            };
+            
+            try {
+                const response = await fetch(`${API_URL}/proyectos`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(proyecto)
+                });
+                
+                if (response.ok) {
+                    showMessage('✅ Proyecto creado', 'success');
+                    document.getElementById('proyectoForm').reset();
+                    cargarProyectos();
+                } else {
+                    showMessage('❌ Error al crear', 'error');
+                }
+            } catch (error) {
+                showMessage('❌ Error de conexión', 'error');
+            }
+        });
+        
+        async function cargarProyectos() {
+            try {
+                const response = await fetch(`${API_URL}/proyectos`);
+                const proyectos = await response.json();
+                const container = document.getElementById('proyectosList');
+                
+                if (proyectos.length === 0) {
+                    container.innerHTML = '<p class="empty">No hay proyectos</p>';
+                    return;
+                }
+                
+                container.innerHTML = `
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>ID</th><th>Descripción</th><th>Inicio</th><th>Fin</th><th>Tipo</th><th>Estado</th><th>Monto</th><th>Invertido</th></tr>
+                        </thead>
+                        <tbody>
+                            ${proyectos.map(p => `
+                                <tr>
+                                    <td>${p.ID_PROYECTO}</td>
+                                    <td>${p.DESCRIPCION || '-'}</td>
+                                    <td>${p.FECHA_INICIO ? new Date(p.FECHA_INICIO).toLocaleDateString() : '-'}</td>
+                                    <td>${p.FECHA_FIN_ESTIMADA ? new Date(p.FECHA_FIN_ESTIMADA).toLocaleDateString() : '-'}</td>
+                                    <td>${p.TIPO || '-'}</td>
+                                    <td><span class="status ${p.ESTADO}">${getEstadoTexto(p.ESTADO)}</span></td>
+                                    <td>${p.MONTO_ESTIMADO ? `$${p.MONTO_ESTIMADO.toLocaleString()}` : '-'}</td>
+                                    <td>${p.MONTO_INVERTIDO ? `$${p.MONTO_INVERTIDO.toLocaleString()}` : '-'}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+            } catch (error) {
+                container.innerHTML = '<p class="error">Error al cargar</p>';
+            }
+        }
+        
+        function getEstadoTexto(estado) {
+            const estados = {
+                'por_aprobar': 'Por Aprobar',
+                'en_desarrollo': 'En Desarrollo',
+                'terminado': 'Terminado'
+            };
+            return estados[estado] || estado;
+        }
+        
+        function showMessage(msg, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.textContent = msg;
+            messageDiv.className = `message ${type}`;
+            setTimeout(() => {
+                messageDiv.textContent = '';
+                messageDiv.className = 'message';
+            }, 3000);
+        }
+        
+        cargarProyectos();
+    </script>
+</body>
+</html>
